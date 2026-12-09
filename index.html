@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Illusion Lab: Wavy Ring Vortex</title>
+<meta name="claude:search" content="An interactive optical illusion generator. It draws concentric rings of black and white wavy stripes that appear to spin, pulse and swirl. Sliders change rings, stripes, twist and speed. Similar to Op Art and the Fraser spiral illusion.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f4f4f2;--fg:#111;--card:#fff;--line:#d8d8d4;--accent:#111}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e0e10;--fg:#eee;--card:#18181b;--line:#333;--accent:#eee}}
+:root[data-theme="dark"]{--bg:#0e0e10;--fg:#eee;--card:#18181b;--line:#333;--accent:#eee}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;gap:16px;padding:20px 14px 32px}
+h1{margin:0;font-size:1.5rem;letter-spacing:-.02em;text-align:center}
+p.sub{margin:0;opacity:.7;text-align:center;max-width:520px;font-size:.95rem}
+canvas{width:min(92vw,560px);height:min(92vw,560px);border-radius:50%;background:#fff;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;width:min(92vw,560px);display:grid;grid-template-columns:1fr 1fr;gap:12px 18px}
+label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;opacity:.9}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.btns{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-size:.85rem;padding:8px 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}
+button.on{background:var(--fg);color:var(--bg)}
+.tip{font-size:.8rem;opacity:.6;text-align:center;max-width:480px}
+</style>
+</head>
+<body>
+<h1>Illusion Lab</h1>
+<p class="sub">Stare at the center. The still image seems to spin, pulse and swirl.</p>
+<canvas id="c"></canvas>
+<div class="panel">
+  <label>Rings <input id="rings" type="range" min="8" max="45" value="28"></label>
+  <label>Stripe density <input id="dens" type="range" min="6" max="30" value="14"></label>
+  <label>Wave twist <input id="twist" type="range" min="0" max="100" value="55"></label>
+  <label>Speed <input id="speed" type="range" min="0" max="100" value="30"></label>
+  <div class="btns">
+    <button id="spin" class="on">Counter-spin</button>
+    <button id="pulse">Pulse</button>
+    <button id="inv">Invert</button>
+    <button id="rand">Randomize</button>
+  </div>
+</div>
+<div class="tip">Tip: drag the sliders, then slowly move your head toward and away from the screen.</div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+let spin=true,pulse=false,inv=false,t=0;
+function size(){const d=Math.min(devicePixelRatio||1,2),w=cv.clientWidth;cv.width=cv.height=w*d;ctx.setTransform(d,0,0,d,0,0);}
+function draw(){
+  const w=cv.clientWidth,R=w/2,N=+$('rings').value,dens=+$('dens').value,tw=+$('twist').value/100,sp=+$('speed').value/100;
+  const bg=inv?'#000':'#fff',fg=inv?'#fff':'#000';
+  ctx.fillStyle=bg;ctx.fillRect(0,0,w,w);
+  ctx.save();ctx.translate(R,R);
+  const breathe=pulse?1+0.04*Math.sin(t*1.5):1;
+  ctx.scale(breathe,breathe);
+  ctx.fillStyle=fg;
+  const rad=k=>R*0.98*Math.pow(k/N,1.35);
+  const S=10;
+  for(let k=0;k<N;k++){
+    const r0=rad(k),r1=rad(k+1),dir=k%2?1:-1,mid=(r0+r1)/2,th=r1-r0;
+    let n=Math.max(8,Math.round(2*Math.PI*mid/(th*dens/6)/1)*1);
+    n=Math.min(n,260);
+    const per=2*Math.PI/n,twist=per*tw*4*dir;
+    const rot=spin?t*sp*0.4*dir*(1/(1+k*0.08)):0;
+    for(let j=0;j<n;j++){
+      const a=j*per+rot;
+      ctx.beginPath();
+      for(let s=0;s<=S;s++){
+        const u=s/S,r=r0+th*u,off=twist*Math.sin(u*Math.PI*2)*0.5+twist*(u-0.5)*0.6;
+        const ang=a+off,x=r*Math.cos(ang),y=r*Math.sin(ang);
+        s?ctx.lineTo(x,y):ctx.moveTo(x,y);
+      }
+      for(let s=S;s>=0;s--){
+        const u=s/S,r=r0+th*u,off=twist*Math.sin(u*Math.PI*2)*0.5+twist*(u-0.5)*0.6;
+        const ang=a+per*0.5+off;
+        ctx.lineTo(r*Math.cos(ang),r*Math.sin(ang));
+      }
+      ctx.closePath();ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+let last=performance.now();
+function loop(now){t+=(now-last)/1000;last=now;draw();requestAnimationFrame(loop)}
+function tog(id,fn){$(id).onclick=()=>{fn();$(id).classList.toggle('on')}}
+tog('spin',()=>spin=!spin);tog('pulse',()=>pulse=!pulse);tog('inv',()=>inv=!inv);
+$('rand').onclick=()=>{
+  [['rings',10,40],['dens',8,26],['twist',20,95]].forEach(([id,a,b])=>$(id).value=Math.round(a+Math.random()*(b-a)));
+};
+addEventListener('resize',size);size();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
